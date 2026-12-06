@@ -1,0 +1,81 @@
+---
+title: "Untitled"
+format: typst
+editor: visual
+---
+
+# Introduction Analysis
+
+# Purpose:
+
+## 1. Load in data
+
+Tier 1 - National Estimates: core sample (non-missing Frequent Mental Distress + sleep)
+
+Tier 2- SDH Module-State Estimates = Tier 1 AND non-missing SDHE loneliness item
+
+```{r}
+library(data.table)
+library(survey)
+library(gtsummary)
+```
+
+```{r}
+
+xpt_file = list.files("data/raw", pattern = "LLCP2022.*\\.XPT", ignore.case = TRUE,
+                       full.names = TRUE)
+xpt_file
+```
+
+```{r}
+# large dataset; View header to confirm 
+all_names = names(read_xpt(xpt_file, n_max = 0))
+length(all_names)
+
+# Define required variables based on the 2022 BRFSS codebook
+required_vars = c(
+  
+  # Outcome
+  "_MENT14D",
+  "MENTHLTH",
+  
+  # Sleep duration
+  "SLEPTIM1",
+  
+  # Sociodemographics and SES
+  "_AGE80",
+  "_SEX",
+  "_RACE1",
+  "_INCOMG1",
+  "_EDUCAG",
+  "EMPLOY1",
+  
+  # Psychosocial stressors
+  "SDHFOOD1",
+  "SDHBILLS",
+  "SDHTRNSP",
+  
+  # Social connectedness - Indi
+  "SDHISOLT",
+  "EMTSUPRT",
+  
+  # Survey design
+  "_STATE",
+  "_LLCPWT",
+  "_STSTR",
+  "_PSU"
+)
+
+t_xpt = system.time(raw <- read_xpt(xpt_file, col_select = any_of(required_vars)))
+t_xpt
+fwrite(as.data.table(raw), "data/processed/brfss2022_slim.csv")
+rm(raw); gc()
+
+t_fread = system.time(brfss2022 <- fread("data/processed/brfss2022_slim.csv"))
+t_fread
+```
+
+```{r}
+# Identify missing variables
+setdiff(required_vars, names(brfss2022))
+```
