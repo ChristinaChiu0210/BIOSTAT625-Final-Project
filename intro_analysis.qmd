@@ -18,6 +18,9 @@ Tier 2- SDH Module-State Estimates = Tier 1 AND non-missing SDHE loneliness item
 library(data.table)
 library(survey)
 library(gtsummary)
+library(janitor)
+library(dplyr)
+library(haven)
 ```
 
 ```{r}
@@ -55,7 +58,7 @@ required_vars = c(
   "SDHBILLS",
   "SDHTRNSP",
   
-  # Social connectedness - Indi
+  # Social connectedness
   "SDHISOLT",
   "EMTSUPRT",
   
@@ -78,4 +81,57 @@ t_fread
 ```{r}
 # Identify missing variables
 setdiff(required_vars, names(brfss2022))
+
+```
+
+## 2. Weighted descriptive statistics for two analytic tiers
+
+Tier 1 - National Estimates  - core sample (non-missing FMD stands for Frequent Mental Distress + sleep)
+
+Tier 2 - Module-state estimates - For states that have SDHE loneliness module
+
+```{r}
+# Rename names of vars for intuitive use 
+rename_map = c(
+
+  # Sleep duration (PREDICTOR)
+  "SLEPTIM1" = "sleep_hrs",
+  
+  # Mental Health (OUTCOME)
+  # MENTHLTH - mentally unhealthy days in past 30
+  "MENTHLTH" = "ment_days", 
+  # mentally unhealthy days in past 30
+  # _MENT14D - CDC-derived category: 0 days / 1-13 / 14+ days
+  "_MENT14D" = "ment14d_cat",
+  
+  # Sociodemographics and SES
+  "_AGE80"   = "age",
+  "_SEX"     = "sex",
+  "_RACE1"   = "race_eth",
+  "_EDUCAG"  = "educ_cat",
+  "_INCOMG1" = "income_cat",
+  "EMPLOY1"  = "employment",
+  
+  # Psychosocial stressor
+  "SDHFOOD1" = "food_insecurity",
+  "SDHBILLS" = "bill_stress",
+  "SDHTRNSP" = "transport_barrier",
+  
+  # Social Connectedness
+  "EMTSUPRT" = "emo_support",
+  "SDHISOLT" = "social_isolation",
+  
+  # Survey design
+  "_STATE"   = "state",
+  "_PSU"     = "psu",
+  "_STSTR"   = "ststr",
+  "_LLCPWT"  = "llcpwt"
+)
+
+# Rename old by new - matching by old name, so column order doesn't matter
+setnames(brfss2022, old = names(rename_map), new = unname(rename_map))
+
+# Sanity Check -nothing was missed or misspelled
+setdiff(unname(rename_map), names(brfss2022))
+names(brfss2022)
 ```
