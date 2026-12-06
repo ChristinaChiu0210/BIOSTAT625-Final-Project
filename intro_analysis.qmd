@@ -183,22 +183,30 @@ identical(brfss2022$fmd_cat, brfss2022$fmd_days)
 ```
 
 ```{r}
-# Final outcome: frequent mental distress (14+ mentally unhealthy days)
+# TODO: Finalize outcome variable with Christina 
+# Approach:
+# Final outcome: frequent mental distress (14+ mentally unhealthy days) - Binary
 # Source: CDC-derived _MENT14D; validated against MENTHLTH-based version
 brfss2022[, fmd := fmd_cat]
 ```
 
 ```{r}
-# Need to recode SLEPTIM1 and SDHISOLT for tier 1 statistics
+# Need to recode SLEPTIM1 and SDHISOLT for tier 1 and 2 definition statistics to handle 
 # recode "SLEPTIM1" = "sleep_hrs"
 # 77 = Don’t know/Not Sure, 99 = Refused, 
 brfss2022[sleep_hrs %in% c(77, 99), sleep_hrs := NA]
 
 # recode "SDHISOLT" = "social_isolation"
+brfss2022[social_isolation %in% c(7, 9), social_isolation := NA]
+
+# Now coded to be between 1-24 hours
+summary(brfss2022$sleep_hrs)
+# Now coded to be between codes 1-5 plus NA only
+table(brfss2022$social_isolation, useNA = "ifany")
 ```
 
 ```{r}
-# ------------- Tier 1 - Descriptive Statistics for National Estimates ----------------------
+# -------------- Descriptive Statistics for National Estimates ----------------------
 
 # Chosen method of handling missingnesss: Remove 
 # Notes:
@@ -209,4 +217,7 @@ brfss_national = brfss2022[!is.na(fmd) & !is.na(SLEPTIM1) & !is.na(llcpwt)]
 # Notes:
 # Primary Sampling Unit (PSU) - Each respondent record has its own PSU value
 # PSU values are not unique; uniqueness is guaranteed within a state
+options(survey.lonely.psu = "adjust")
+df_descrip_national = svydesign(ids = ~psu, strata = ~ststr, weights = ~llcpwt,
+                      data = brfss_national, nest = TRUE)
 ```
