@@ -86,7 +86,7 @@ setdiff(required_vars, names(brfss2022))
 
 ## 2. Weighted descriptive statistics for two analytic tiers
 
-Tier 1 - National Estimates  - core sample (non-missing FMD stands for Frequent Mental Distress + sleep)
+Tier 1 - National Estimates - core sample (non-missing Frequent Mental Distress (FMD) + sleep)
 
 Tier 2 - Module-state estimates - For states that have SDHE loneliness module
 
@@ -134,4 +134,45 @@ setnames(brfss2022, old = names(rename_map), new = unname(rename_map))
 # Sanity Check -nothing was missed or misspelled
 setdiff(unname(rename_map), names(brfss2022))
 names(brfss2022)
+```
+
+```{r}
+# Derive the outcome: frequent mental distress (14+ days)
+
+# Option for outcome 1
+# Using MENTHLTH" = "ment_days"
+# Notes:
+# Frequent mental distress (FMD) is defined by the CDC as an adult (aged 18 or older reporting 14 or more days during the past 30 days on which their mental health was "not good"
+# MENTHLTH:1-30 = days, 88 = none, 77 = don't know, 99 = refused
+brfss2022[, ment_days_clean := fcase(  # no need to reassign df; ":=" does this in place
+  ment_days %in% 1:30,
+  as.numeric(ment_days),
+  ment_days == 88, 0,
+  ment_days %in% c(77, 99), NA
+)]
+
+# 
+brfss2022[, fmd_days := fifelse(is.na(ment_days_clean), NA_integer_,
+                                as.integer(ment_days_clean >= 14))]
+
+# Option for outcome 2
+# Using "_MENT14D" = "ment14d_cat"
+# Notes:
+# _MENT14D measures x days when mental health not good
+# _MENT14D: 1 = 0 days, 2 = 1-13 days, 3 = 14+ days, 9 = don't know/refused/missing
+brfss2022[, fmd_cat := fcase(
+  ment14d_cat == 3, 1L,
+  ment14d_cat %in% c(1, 2), 0L,
+  default = NA_integer_
+)]
+
+```
+
+```{r}
+# Sanity check - two variables should agree on every level 
+brfss2022[, table(ment14d_cat, fmd_cat, useNA = "ifany")]
+# Unweighted prevalence of each version should be equal
+brfss2022[, .(prev_days = mean(fmd_days, na.rm = TRUE),
+              prev_cat  = mean(fmd_cat,  na.rm = TRUE))]
+
 ```
