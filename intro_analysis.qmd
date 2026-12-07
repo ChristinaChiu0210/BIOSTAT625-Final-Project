@@ -10,10 +10,6 @@ editor: visual
 
 ## 1. Load in data
 
-Tier 1 - National Estimates: core sample (non-missing Frequent Mental Distress + sleep)
-
-Tier 2- SDH Module-State Estimates = Tier 1 AND non-missing SDHE loneliness item
-
 ```{r}
 library(data.table)
 library(survey)
@@ -208,16 +204,68 @@ table(brfss2022$social_isolation, useNA = "ifany")
 ```{r}
 # -------------- Descriptive Statistics for National Estimates ----------------------
 
+# factorize categorical data 
+brfss2022[, sex_f := 
+            factor(sex, levels = c(1, 2),
+                            labels = c("Male", "Female"))]
+
+brfss2022[, race_f := factor(race_eth, levels = 1:8,
+                        labels = c("White, non-Hispanic", "Black, non-Hispanic",
+                                        "American Indian/Alaska Native, non-Hispanic",
+                                        "Asian, non-Hispanic",
+                                        "Native Hawaiian/Pacific Islander, non-Hispanic",
+                                        "Other race, non-Hispanic", "Multiracial, non-Hispanic",
+                                        "Hispanic"))]
+
+brfss2022[, educ_f := factor(educ_cat, levels = 1:4,
+                             labels = c("Did not graduate high school", "Graduated high school",
+                                        "Some college/technical school", "College graduate"))]
+
+brfss2022[, income_f := factor(income_cat, levels = 1:7,
+                               labels = c("<$15,000", "$15,000-<$25,000", "$25,000-<$35,000",
+                                          "$35,000-<$50,000", "$50,000-<$100,000",
+                                          "$100,000-<$200,000", "$200,000+"))]
+
+brfss2022[, fmd_f := factor(fmd, levels = c(0, 1),
+                            labels = c("No frequent distress", "Frequent distress (14+ days)"))]
+
+
 # Chosen method of handling missingnesss: Remove 
 # Notes:
 # Only 3 missing values for ment_days (outcome)
 # Only 3 missing values for predictor (sleep_hrs)
 
-brfss_national = brfss2022[!is.na(fmd) & !is.na(SLEPTIM1) & !is.na(llcpwt)]
+brfss_national = brfss2022[!is.na(fmd) & !is.na(sleep_hrs) & !is.na(llcpwt)]
 # Notes:
 # Primary Sampling Unit (PSU) - Each respondent record has its own PSU value
 # PSU values are not unique; uniqueness is guaranteed within a state
 options(survey.lonely.psu = "adjust")
 df_descrip_national = svydesign(ids = ~psu, strata = ~ststr, weights = ~llcpwt,
                       data = brfss_national, nest = TRUE)
+```
+
+```{r}
+table1_national = tbl_svysummary(
+  data = df_descrip_national,
+  by = fmd_f,
+  include = c(age, sex_f, race_f, educ_f, income_f, sleep_hrs),
+  label = list(age ~ "Age (years)",
+               sex_f ~ "Sex",
+               race_f ~ "Race/ethnicity",
+               educ_f ~ "Education",
+               income_f ~ "Household income",
+               sleep_hrs ~ "Sleep duration (hours)"),
+  statistic = list(all_continuous()  ~ "{mean} ({sd})",
+                   all_categorical() ~ "{p}%"),
+  digits = list(all_continuous() ~ 1, all_categorical() ~ 1),
+  missing = "ifany",
+  missing_text = "Missing/refused"
+) |>
+  add_overall() |>
+  modify_header(label ~ "**Characteristic**") |>
+  modify_caption("**Table 1. Weighted characteristics of US adults by frequent mental distress, BRFSS 2022**")
+```
+
+```{r}
+table1_national
 ```
