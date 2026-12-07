@@ -14,7 +14,6 @@ editor: visual
 library(data.table)
 library(survey)
 library(gtsummary)
-library(janitor)
 library(dplyr)
 library(haven)
 ```
@@ -268,4 +267,15 @@ table1_national = tbl_svysummary(
 
 ```{r}
 table1_national
+```
+
+```{r}
+install.packages(c("gt", "webshot2"))   # webshot2 needs Chrome or Chromium installed
+library(gt)
+
+dir.create("output", showWarnings = FALSE)
+
+table1_national |>
+  as_gt() |>
+  gtsave("output/table1_national.png", zoom = 2)
 ```
