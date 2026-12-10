@@ -178,5 +178,33 @@ table2_subset |> as_gt() |> gtsave("output_log_reg/table2_logistic_OR.pdf")
 table2b |> as_gt() |> gtsave("output_log_reg/table2b_sleep_tier1_vs_tier2.pdf")
 
 
+#Figuere creation: FMD prevalence by hours of sleep
+# Helper: odds ratios + 95% CIs from a model (no extra packages needed)
+or_df <- function(m, label) {
+  ci <- confint(m)
+  data.frame(term = names(coef(m)), OR = exp(coef(m)),
+             lo = exp(ci[, 1]), hi = exp(ci[, 2]), model = label,
+             row.names = NULL)
+}
+## Figure Creations
+# Figure 1: weighted FMD prevalence by hours of sleep (Tier 1, national)
+prev_sleep <- svyby(~FMD, ~sleep_hr, tier1_design, svymean, vartype = "ci")
+
+fig1 <- ggplot(prev_sleep, aes(sleep_hr, 100 * FMD)) +
+  geom_ribbon(aes(ymin = 100 * ci_l, ymax = 100 * ci_u), alpha = 0.2) +
+  geom_line(color = "darkblue", linewidth = 1) +
+  geom_point(color = "darkorange", size = 2.5) +
+  scale_x_continuous(breaks = 3:12, labels = c("<=3", 4:11, ">=12")) +
+  labs(x = "Sleep duration (hours)", y = "Weighted FMD prevalence (%)",
+       title = "Frequent mental distress by sleep duration, BRFSS 2022",
+       subtitle = "Tier 1 (national core sample); 95% CI") +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5)
+  )
+
+ggsave("output/fig1_fmd_by_sleep.png", fig1, width = 7, height = 4.5, dpi = 300)
+
 
 
