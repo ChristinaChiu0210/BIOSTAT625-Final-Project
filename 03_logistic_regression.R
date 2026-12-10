@@ -1,0 +1,181 @@
+# Predictive Modeling
+# Set 1: Sleep duration
+# Set 2: Sleep + Demographics + SES (Socioeconomic Status) + Psychosocial stressors
+# Set 3: Set 2 + Individual-level social connectedness
+
+library(survey)
+library(readr)
+library(gt)
+library(gtsummary)
+
+saveRDS(tier1_design, "output_log_reg/tier1_design.rds")
+saveRDS(tier2_design, "output_log_reg/tier2_design.rds")
+
+# Data preparation function to create categorical variables and relevel factors 
+# for logistic regression modeling. This bypasses need to rebuild the survey 
+# design object, which is computationally expensive.
+# 
+# update() adds variables to an existing design object (no need to rebuild it).
+# Two steps are needed because relevel() uses variables created in step 1.
+# Reference levels are the LOWEST-risk group, so odds ratios read as
+# "risk relative to the reference" (>1 = higher odds of FMD).
+
+prep_design <- function(d) {
+  d <- update(d,
+              sleep_cat = cut(sleep, breaks = c(0, 6, 7, 9, Inf), right = FALSE,
+                              labels = c("<6 h", "6 h", "7-8 h", "9+ h")),
+              age_cat   = cut(age, breaks = c(18, 25, 35, 45, 55, 65, Inf), right = FALSE,
+                              labels = c("18-24", "25-34", "35-44", "45-54", "55-64", "65+")),
+              # whole hours, clipped to 3-12, for the descriptive prevalence curve
+              sleep_hr  = pmin(pmax(round(sleep), 3), 12)
+  )
+  update(d,
+         sleep_cat              = relevel(sleep_cat, ref = "7-8 h"),
+         age_cat                = relevel(age_cat, ref = "65+"),
+         income                 = relevel(income, ref = "200k+"),
+         education              = relevel(education,
+                                          ref = "College or technical school graduate"),
+         food_insecurity        = relevel(food_insecurity, ref = "Never"),
+         bill_insecurity        = relevel(bill_insecurity, ref = "No"),
+         transportation_barrier = relevel(transportation_barrier, ref = "No"),
+         social_isolation       = relevel(social_isolation, ref = "Never")
+         # emotional_support: "Always" (first level) is already the lowest-risk reference
+  )
+}
+
+tier1_design <- prep_design(tier1_design)
+tier2_design <- prep_design(tier2_design)
+
+# Sanity Check: reference level is the FIRST level printed for each factor
+lapply(tier2_design$variables[c("sleep_cat", "age_cat", "income", "education",
+                                "food_insecurity", "bill_insecurity",
+                                "transportation_barrier", "social_isolation",
+                                "emotional_support")], levels)
+
+# Logistic regression modeling: Sleep duration
+# GOAL: national sleep-FMD estimate and shows whether restricting to module states changes the sleep associations
+
+# Tier 1: National scale
+# sleep_cat
+national_model_set1 <- svyglm(
+  FMD ~ sleep_cat, 
+  design = tier1_design, 
+  family = quasibinomial()
+)
+
+
+# Tier 2: Module states subset
+# Model 1: FMD ~ sleep_cat duration
+# Note: Ensure tier2_design was created using subset(tier1_design, ...) 
+# rather than subsetting the raw dataframe before creating the design!
+subset_model_set1 <- svyglm(
+  FMD ~ sleep_cat, 
+  design = tier2_design, 
+  family = quasibinomial()
+)
+
+# Demographics + SES + Psychosocial stressors + Sleep duration
+# Model 2: Sleep duration + age, sex, race, income, education, employment + food, bill, transportation
+subset_model_set2 <- svyglm(
+  FMD ~ sleep_cat + age_cat + sex + race + income + education + employment +
+    food_insecurity + bill_insecurity + transportation_barrier, 
+  design = tier2_design, 
+  family = quasibinomial()
+)
+# Individual-level social connectedness + Demographics + SES + Psychosocial stressors + Sleep duration
+# Model 3: Sleep duration + age_cat, sex, race, income, education, employment + food, bill, transportation 
+# + social isolation + emotional support
+
+subset_model_set3 <- svyglm(
+  FMD ~ sleep_cat + age_cat + sex + race + income + education + employment +
+    food_insecurity + bill_insecurity + transportation_barrier +
+    social_isolation + emotional_support,
+  design = tier2_design,
+  family = quasibinomial()
+)
+
+
+
+# Coefficient evaluation 
+# Because this is a complex survey design model, we want to test whole terms 
+# at once. We can do this with the regTermTest() function from the survey package, 
+# which performs Wald tests for each term in the model. 
+# This is more appropriate than looking at individual coefficients or 
+# using AIC for model comparison in this context.
+
+
+# Sleep: all three models
+regTermTest(subset_model_set1, ~ sleep_cat)
+regTermTest(subset_model_set2, ~ sleep_cat)
+regTermTest(subset_model_set3, ~ sleep_cat)
+
+# Stressors: where they enter (Model 2), plus Model 3 as a check
+# Employs Fstatistic, p-value, and degrees of freedom for the Wald test of 
+# the null hypothesis that all coefficients for the term are zero.
+regTermTest(subset_model_set2, ~ food_insecurity + bill_insecurity + transportation_barrier)
+regTermTest(subset_model_set3, ~ food_insecurity + bill_insecurity + transportation_barrier)
+
+# Connectedness: only in Model 3
+regTermTest(subset_model_set3, ~ social_isolation + emotional_support)
+
+saveRDS(list(national_model_set1, subset_model_set1,
+             subset_model_set2, subset_model_set3),
+        "output_log_reg/logistic_models.rds")
+
+
+# Now that we have model coefficients, create a table of odds ratios and confidence intervals for each model.
+# Model 1 - sleep duration 
+labels_m1 = list(sleep_cat ~ "Sleep duration")
+tbl_m1 = tbl_regression(subset_model_set1, exponentiate = TRUE, label = labels_m1)
+
+# Model 2 - sleep duration + demographics + SES + psychosocial stressors
+labels_m2 <- list(
+  sleep_cat              ~ "Sleep duration",
+  age_cat                ~ "Age (years)",
+  sex                    ~ "Sex",
+  race                   ~ "Race/ethnicity",
+  income                 ~ "Household income",
+  education              ~ "Education",
+  employment             ~ "Employment",
+  food_insecurity        ~ "Food insecurity",
+  bill_insecurity        ~ "Bill insecurity",
+  transportation_barrier ~ "Transportation barrier"
+)
+tbl_m2 <- tbl_regression(subset_model_set2, exponentiate = TRUE, label = labels_m2)
+
+# Model 3 = Model 2 labels + the two connectedness variables.
+labels_m3 <- c(
+  labels_m2,
+  list(social_isolation ~ "Social isolation",
+       emotional_support ~ "Emotional support")
+)
+tbl_m3 <- tbl_regression(subset_model_set3, exponentiate = TRUE, label = labels_m3)
+
+######### table constructions 
+# TIER 1 TABLE 
+tbl_national <- tbl_regression(national_model_set1, exponentiate = TRUE, label = labels_m1)
+
+# TIER 2 - all models together
+table2_subset <- tbl_merge(
+  tbls        = list(tbl_m1, tbl_m2, tbl_m3),
+  tab_spanner = c("**Model 1: Sleep**",
+                  "**Model 2: + SES & stressors**",
+                  "**Model 3: + Connectedness**")
+)
+table2_subset
+
+# TIER 1 TABLE AND TIER 2 SUBSET - sleep only model for comparison
+table2b <- tbl_merge(
+  tbls        = list(tbl_national, tbl_m1),
+  tab_spanner = c("**Tier 1 (national)**", "**Tier 2 (module states)**")
+)
+table2b
+
+
+# save as pdf 
+table2_subset |> as_gt() |> gtsave("output_log_reg/table2_logistic_OR.pdf")
+table2b |> as_gt() |> gtsave("output_log_reg/table2b_sleep_tier1_vs_tier2.pdf")
+
+
+
+
