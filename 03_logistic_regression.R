@@ -8,6 +8,7 @@ library(readr)
 library(gt)
 library(gtsummary)
 
+# save tier1 and tier2 designs to avoid costly rebuilds in future runs
 saveRDS(tier1_design, "output_log_reg/tier1_design.rds")
 saveRDS(tier2_design, "output_log_reg/tier2_design.rds")
 
