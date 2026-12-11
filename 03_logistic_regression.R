@@ -204,7 +204,7 @@ fig1 <- ggplot(prev_sleep, aes(sleep_hr, 100 * FMD)) +
     plot.subtitle = element_text(hjust = 0.5)
   )
 
-ggsave("output/fig1_fmd_by_sleep.png", fig1, width = 7, height = 4.5, dpi = 300)
+ggsave("output_log_reg/fig1_fmd_by_sleep.png", fig1, width = 7, height = 4.5, dpi = 300)
 
 # Figuere 2: sleep_or across all model subsetted (Tier 2, module states)
 
@@ -245,4 +245,43 @@ or_df <- function(m, label) {
     match(l, levels(tier2_design$variables[[v]])), df$var, df$level)
   df
 }
+
+# Combine odds ratios from all three models into one data frame for plotting
+or_all <- bind_rows(
+  or_df(subset_model_set1, "Model 1: Sleep"),
+  or_df(subset_model_set2, "Model 2: + SES & stressors"),
+  or_df(subset_model_set3, "Model 3: + Connectedness")
+) |>
+  mutate(model  = factor(model, levels = unique(model)),
+         domain = factor(domain, levels = domain_levels),
+         var    = factor(var, levels = names(var_labels))) |>
+  arrange(domain, var, level_order) |>
+  mutate(label = paste0(var_labels[as.character(var)], ": ", level))
+or_all$label <- factor(or_all$label, levels = rev(unique(or_all$label)))
+
+
+
+sleep_or <- or_all |>
+  filter(var == "sleep_cat") |>
+  mutate(level = factor(level, levels = c("<6 h", "6 h", "9+ h")))
+
+fig2 <- ggplot(sleep_or, aes(OR, level, colour = model)) + 
+  geom_vline(xintercept = 1, linetype = "dashed", colour = "grey40") + 
+  geom_pointrange(aes(xmin = lo, xmax = hi), position = position_dodge(width = 0.7)) + 
+  geom_text(aes(label = sprintf("%.2f", OR)), position = position_dodge(width = 0.7), vjust = -1.2, size = 3, show.legend = FALSE) + 
+  scale_x_log10(breaks = c(1, 1.5, 2, 3, 4, 5)) + 
+  labs(
+    title = "Odds ratio vs 7-8 h of sleep (95% CI, log scale)",
+    subtitle = "Tier 2 (module states), weighted"
+  ) + 
+  theme_minimal(base_size = 12) + 
+  theme(legend.position = "bottom",
+        plot.title = element_text(hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5)
+  )
+
+ggsave("output_log_reg/fig2_sleep_or_by_model.png", fig2, width = 8, height = 4.5, dpi = 300)
+
+
+
 
