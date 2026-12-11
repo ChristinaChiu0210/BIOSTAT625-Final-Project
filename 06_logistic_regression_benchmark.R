@@ -32,3 +32,16 @@ stopifnot(nrow(split_ids) == nrow(tier2_data),
 train <- tier2_data[split_ids$split == "train", ]
 test  <- tier2_data[split_ids$split == "test", ]
 test_ids <- which(split_ids$split == "test")
+
+
+# Sanity checks:
+# 1. compare training and testing numbers are equal to RF 
+# 2. Ensure tier2_data object contains main predictors and age 
+cat("Train n:", nrow(train), "| Test n:", nrow(test), "\n")           
+# 149,340 / 37,336 - confirmed for both
+cat("Test FMD cases:", sum(test$FMD == "1"),
+    "| test prevalence:", round(mean(test$FMD == "1"), 3), "\n")      
+# about 0.137 - confirmed for both 
+stopifnot(!anyNA(tier2_data[, c("FMD", "sleep", "age")]))
+
+
