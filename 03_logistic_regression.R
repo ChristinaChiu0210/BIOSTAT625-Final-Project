@@ -195,6 +195,7 @@ fig1 <- ggplot(prev_sleep, aes(sleep_hr, 100 * FMD)) +
   geom_line(color = "darkblue", linewidth = 1) +
   geom_point(color = "darkorange", size = 2.5) +
   scale_x_continuous(breaks = 3:12, labels = c("<=3", 4:11, ">=12")) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
   labs(x = "Sleep duration (hours)", y = "Weighted FMD prevalence (%)",
        title = "Frequent mental distress by sleep duration, BRFSS 2022",
        subtitle = "Tier 1 (national core sample); 95% CI") +
