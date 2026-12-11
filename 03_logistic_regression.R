@@ -206,5 +206,46 @@ fig1 <- ggplot(prev_sleep, aes(sleep_hr, 100 * FMD)) +
 
 ggsave("output/fig1_fmd_by_sleep.png", fig1, width = 7, height = 4.5, dpi = 300)
 
+# Figuere 2: sleep_or across all model subsetted (Tier 2, module states)
+
+# Helper function to create a data frame of odds ratios and confidence intervals from a model
+# Odds ratios + 95% CIs from one model, with variable / level / domain columns
+
+var_labels <- c(
+  sleep_cat = "Sleep duration", age_cat = "Age (years)", sex = "Sex",
+  race = "Race/ethnicity", income = "Household income", education = "Education",
+  employment = "Employment", food_insecurity = "Food insecurity",
+  bill_insecurity = "Bill insecurity", transportation_barrier = "Transportation barrier",
+  social_isolation = "Social isolation", emotional_support = "Emotional support"
+)
+
+domain_map <- c(
+  sleep_cat = "Sleep", age_cat = "Demographics", sex = "Demographics",
+  race = "Demographics", income = "SES", education = "SES", employment = "SES",
+  food_insecurity = "Psychosocial stressors", bill_insecurity = "Psychosocial stressors",
+  transportation_barrier = "Psychosocial stressors",
+  social_isolation = "Social connectedness", emotional_support = "Social connectedness"
+)
+
+domain_levels <- c("Sleep", "Demographics", "SES",
+                   "Psychosocial stressors", "Social connectedness")
+
+or_df <- function(m, label) {
+  ci <- confint(m)
+  df <- data.frame(term = names(coef(m)), OR = exp(coef(m)),
+                   lo = exp(ci[, 1]), hi = exp(ci[, 2]),
+                   model = label, row.names = NULL)
+  df <- df[df$term != "(Intercept)", ]
+  df$var    <- vapply(df$term, function(t)
+    names(var_labels)[startsWith(t, names(var_labels))][1], character(1))
+  df$level  <- substring(df$term, nchar(df$var) + 1)
+  df$domain <- domain_map[df$var]
+  # position of each level within its factor, so categories plot in natural order
+  df$level_order <- mapply(function(v, l)
+    match(l, levels(tier2_design$variables[[v]])), df$var, df$level)
+  df
+}
+
+
 
 
