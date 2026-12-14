@@ -418,3 +418,40 @@ write.csv(
   "RF_Performance_Comparison.csv",
   row.names = FALSE
 )
+
+# Export test set predicted probabilities
+
+test_row_ids <- setdiff(
+  seq_len(nrow(tier2_data)),
+  data_split$in_id
+)
+
+# Verify row alignment
+stopifnot(
+  isTRUE(all.equal(
+    tier2_data[test_row_ids, , drop = FALSE],
+    test_data,
+    check.attributes = FALSE
+  ))
+)
+
+# Combine predicted probabilities
+rf_test_predictions <- data.frame(
+  row_id = test_row_ids,
+  Set1_prob = pred_set1,
+  Set2_prob = pred_set2,
+  Set3_prob = pred_set3
+)
+
+# Check results
+head(rf_test_predictions)
+dim(rf_test_predictions)
+
+# Export CSV
+write.csv(
+  rf_test_predictions,
+  "RF_Test_Predictions.csv",
+  row.names = FALSE
+)
+
+file.exists("RF_Test_Predictions.csv")

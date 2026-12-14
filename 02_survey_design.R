@@ -313,3 +313,72 @@ write.csv(
 
 # Check exported files
 list.files(pattern = "\\.csv$")
+
+
+
+
+# Weighted descriptive statistics
+
+national_data <- tier1_design$variables
+
+# Weighted mean and population SD
+weighted_mean_sd <- function(x, w) {
+
+  valid <- !is.na(x) & !is.na(w)
+  x <- x[valid]
+  w <- w[valid]
+
+  m <- weighted.mean(x, w)
+  s <- sqrt(weighted.mean((x - m)^2, w))
+
+  sprintf("%.2f (%.2f)", m, s)
+}
+
+# Weighted percentage
+weighted_percent <- function(x, w) {
+  sprintf("%.2f%%", weighted.mean(x, w, na.rm = TRUE) * 100)
+}
+
+# Summarize each group
+summarize_group <- function(data) {
+
+  w <- data$`_LLCPWT`
+
+  c(
+    weighted_mean_sd(data$sleep, w),
+    weighted_mean_sd(data$age, w),
+    weighted_percent(data$sex == "Female", w),
+    weighted_percent(
+      ifelse(is.na(data$income), NA,
+             as.integer(data$income) %in% 1:4),
+      w
+    ),
+    weighted_percent(as.integer(data$education) == 4, w)
+  )
+}
+
+# Create table
+national_table <- data.frame(
+  Characteristic = c(
+    "Sleep duration, mean (SD)",
+    "Age, mean (SD)",
+    "Female (%)",
+    "Household income < $50k (%)",
+    "College graduate (%)"
+  ),
+  Overall = summarize_group(national_data),
+  No_FMD = summarize_group(
+    filter(national_data, FMD == 0)
+  ),
+  FMD = summarize_group(
+    filter(national_data, FMD == 1)
+  )
+)
+
+print(national_table, row.names = FALSE)
+
+write.csv(
+  national_table,
+  "Table1_National_by_FMD.csv",
+  row.names = FALSE
+)
