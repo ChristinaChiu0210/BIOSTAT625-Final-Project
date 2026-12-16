@@ -1,0 +1,240 @@
+---
+title: "Sleep, Connection, and Distress: Predicting Mental Health Outcomes in the 2022 BRFSS Dataset"
+author: "Christina Chiu and Sam Figueredo Botello"
+date: ""
+output:
+  pdf_document:
+    number_sections: false
+    fig_caption: true
+fontsize: 11pt
+geometry: margin=0.75in
+papersize: letter
+linestretch: 1.0
+header-includes:
+  - \usepackage{titling}
+  - \setlength{\droptitle}{-2em}
+  - \pretitle{\begin{center}\Large\bfseries}
+  - \posttitle{\par\end{center}\vspace{-0.8em}}
+  - \preauthor{\begin{center}\normalsize}
+  - \postauthor{\par\end{center}}
+  - \predate{}
+  - \postdate{}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+```
+
+# Abstract
+
+# 1. Introduction
+
+# 2. Methods
+
+## 2.1 Data and Study Population
+
+## 2.2 Outcome and Predictor Sets
+
+## 2.3 Statistical Inference
+
+## 2.4 Predictive Modeling and Evaluation
+Logistic regression with splines and Random Forest (RF) were used to predict frequent mental distress (FMD) across three nested predictor sets. The Tier 2 dataset was stratified by FMD status and randomly divided into training (80%, n = 149,340) and testing (20%, n = 37,336) sets.
+
+RF models (Breiman, 2001) were implemented using the R package ranger (Wright & Ziegler, 2017). Hyperparameters (mtry and min.node.size) were optimized using five-fold cross-validation based on mean AUROC. A total of 21 hyperparameter combinations were evaluated, resulting in 105 model fits with 100 trees each. Final RF models were trained using 500 trees. RF training used two computational threads and a fixed random seed of 625.
+
+Predictive performance was evaluated on the held-out test set using AUROC and AUPRC, with 95% confidence intervals estimated through paired bootstrapping. The primary predictive analysis was unweighted, with survey-weighted evaluation conducted as a sensitivity analysis.
+
+## 2.5 Computational Benchmarking
+To evaluate computational efficiency, three RF implementations were compared: randomForest (Liaw & Wiener, 2002), serial ranger, and parallel ranger (Wright & Ziegler, 2017). Using Set 3 predictors and selected hyperparameters, classification forests with 100 trees were fitted on training subsamples of 10,000 and 50,000 observations. Serial and parallel ranger used one and two threads, respectively. Each configuration was executed once, with elapsed training time and fitted model object size measured using system.time() and object.size().
+
+# 3. Results
+
+## 3.1 Descriptive and Inferential Results
+
+## 3.2 Hyperparameter Tuning and Predictive Performance
+Cross-validation selected mtry values of 1, 2, and 2 for Sets 1–3, respectively, with a min.node.size of 20 across all three sets. Mean cross-validation AUROC increased from 0.649 to 0.760 and 0.815 as additional predictors were included.
+```{r tuning-heatmap, fig.width=8, fig.height=3, out.width="100%", fig.cap="Random Forest hyperparameter tuning based on mean five-fold cross-validation AUROC. Outlined cells indicate the selected hyperparameters."}
+
+library(ggplot2)
+library(dplyr)
+
+tuning_plot_data <- bind_rows(
+  "Set 1" = read.csv("RF_Tuning_Summary_Set1.csv"),
+  "Set 2" = read.csv("RF_Tuning_Summary_Set2.csv"),
+  "Set 3" = read.csv("RF_Tuning_Summary_Set3.csv"),
+  .id = "Predictor_Set"
+)
+
+best_tuning <- tuning_plot_data %>%
+  group_by(Predictor_Set) %>%
+  slice_max(
+    order_by = mean_AUROC,
+    n = 1,
+    with_ties = FALSE
+  ) %>%
+  ungroup()
+
+ggplot(
+  tuning_plot_data,
+  aes(
+    x = factor(min.node.size),
+    y = factor(mtry),
+    fill = mean_AUROC
+  )
+) +
+  geom_tile(
+    color = "white",
+    linewidth = 1
+  ) +
+  geom_text(
+    aes(label = sprintf("%.4f", mean_AUROC)),
+    size = 3.2
+  ) +
+  geom_tile(
+    data = best_tuning,
+    fill = NA,
+    color = "#2456A6",
+    linewidth = 1.2
+  ) +
+  facet_wrap(
+    ~Predictor_Set,
+    scales = "free_y",
+    nrow = 1
+  ) +
+  scale_fill_gradient(
+    low = "#EDF4FF",
+    high = "#619CFF"
+  ) +
+  labs(
+    x = "min.node.size",
+    y = "mtry",
+    fill = "CV AUROC"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    strip.text = element_text(face = "bold"),
+    panel.grid = element_blank(),
+    panel.spacing = grid::unit(1, "lines"),
+    legend.position = "bottom"
+  )
+
+```
+On the held-out test set, RF AUROC increased from 0.646 (Set 1) to 0.767 (Set 2) and 0.817 (Set 3), while AUPRC increased from 0.254 to 0.386 and 0.465, respectively. Adding social connectedness improved both AUROC (+0.050) and AUPRC (+0.079).
+
+Logistic regression and RF demonstrated comparable predictive performance across all three predictor sets, suggesting limited additional predictive benefit from the more complex RF model.
+
+## 3.3 Computational Benchmarking
+Parallel ranger achieved the shortest training runtime at both sample sizes, reducing runtime by approximately 56% and 50% relative to serial ranger at 10,000 and 50,000 observations, respectively. At 50,000 observations, ranger also reduced fitted model object size by approximately 53% compared with randomForest. These findings demonstrate the computational advantages of parallelization and efficient RF implementations, although benchmarking was limited to a single run per configuration.
+```{r benchmark-figure, fig.width=8, fig.height=3.2, out.width="100%", fig.cap="Computational efficiency of Random Forest implementations across sample sizes."}
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+benchmark_plot_data <- read.csv("Benchmark_Summary.csv") %>%
+  mutate(
+    Method = factor(
+      Method,
+      levels = c(
+        "randomForest",
+        "ranger_serial",
+        "ranger_parallel"
+      ),
+      labels = c(
+        "randomForest",
+        "ranger (Serial)",
+        "ranger (Parallel)"
+      )
+    ),
+    Sample_Size = factor(
+      Sample_Size,
+      levels = c(10000, 50000),
+      labels = c("10,000", "50,000")
+    )
+  ) %>%
+  pivot_longer(
+    cols = c(Runtime_sec, Model_Size_MB),
+    names_to = "Metric",
+    values_to = "Value"
+  ) %>%
+  mutate(
+    Metric = factor(
+      Metric,
+      levels = c("Runtime_sec", "Model_Size_MB"),
+      labels = c(
+        "Training Runtime (seconds)",
+        "Model Object Size (MB)"
+      )
+    )
+  )
+
+benchmark_colors <- c(
+  "randomForest" = "#F8766D",
+  "ranger (Serial)" = "#00BA38",
+  "ranger (Parallel)" = "#619CFF"
+)
+
+ggplot(
+  benchmark_plot_data,
+  aes(x = Sample_Size, y = Value, fill = Method)
+) +
+  geom_col(
+    position = position_dodge(width = 0.8),
+    width = 0.7
+  ) +
+  geom_text(
+    aes(label = sprintf("%.2f", Value)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.5,
+    size = 3.2
+  ) +
+  facet_wrap(
+    ~Metric,
+    scales = "free_y",
+    nrow = 1
+  ) +
+  scale_fill_manual(values = benchmark_colors) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.18))
+  ) +
+  labs(
+    x = "Sample Size",
+    y = NULL,
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "bottom",
+    strip.text = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+# 4. Discussion and Conclusions
+Short sleep, social isolation, and low emotional support were associated with frequent mental distress after accounting for socioeconomic characteristics and material hardship. Although sleep duration alone provided some predictive information, incorporating social connectedness improved predictive performance. Logistic regression and RF achieved comparable performance, suggesting that predictor selection may be more important than model complexity in this setting. Computational benchmarking also demonstrated the efficiency of parallel RF training.
+
+Several limitations should be considered. The cross-sectional study design precludes causal inference. Restriction to states participating in the optional SDHE module limits generalizability, while complete-case analysis may introduce selection bias. The primary predictive analysis was unweighted, and alternative model specifications and effect modification were not fully explored. Additionally, computational benchmarking was limited to a single run per configuration.
+
+Overall, our findings highlight the importance of incorporating social connectedness alongside sleep and socioeconomic factors when predicting mental distress. A simpler, more interpretable model may be sufficient for this dataset, while efficient computational implementations remain valuable for large-scale health data analysis.
+
+# References
+Breiman, L. (2001). Random forests. Machine Learning, 45, 5–32.
+https://link.springer.com/article/10.1023/A:1010933404324
+Liaw, A., & Wiener, M. (2002). Classification and regression by randomForest. R News, 2(3), 18–22.
+https://journal.r-project.org/articles/RN-2002-022/RN-2002-022.pdf
+Wright, M. N., & Ziegler, A. (2017). ranger: A fast implementation of random forests for high dimensional data in C++ and R. Journal of Statistical Software, 77(1), 1–17.
+https://www.jstatsoft.org/article/view/v077i01
+
+
+**Individual Contributions.**
+
+**Generative AI Disclosure.**
+
+**GitHub Repository.**
