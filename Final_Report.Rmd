@@ -6,10 +6,10 @@ output:
   pdf_document:
     number_sections: false
     fig_caption: true
-fontsize: 10pt
-geometry: margin=0.75in
+fontsize: 9.0pt
+geometry: margin=0.45in
 papersize: letter
-linestretch: 1.0
+linestretch: 0.9
 header-includes:
   - \usepackage{titling}
   - \setlength{\droptitle}{-2em}
@@ -30,31 +30,28 @@ knitr::opts_chunk$set(
   fig.align = "center"
 )
 ```
-
 # Abstract
-Sleep and social connectedness are linked to frequent mental distress (FMD; 14 or more mentally unhealthy days), but prior work mostly uses regression alone. Using the 2022 BRFSS (n = 186,676 adults in states administering the SDHE module), we fit survey-weighted logistic regression for inferential statistics and compared logistic regression (splines) with random forests across three nested predictor sets for predictive modeling. Sleeping under 6 hours was associated with higher odds of FMD (OR 4.52 unadjusted; 2.63 after adjustment for sociodemographic factors, material stressors, and social connectedness). Adding social isolation and emotional support raised random forest test AUROC from 0.767 to 0.817 and AUPRC from 0.386 to 0.465, and logistic regression performed comparably. Parallel ranger reduced training time by about 50% relative to serial ranger. Results are cross-sectional associations in module states.
+Sleep and social connectedness are linked to frequent mental distress (FMD; 14 or more mentally unhealthy days in the past 30 days), but prior work mostly uses regression alone. Using the 2022 BRFSS (n = 186,676 adults in states administering the SDHE module), we fit survey-weighted logistic regression for inferential statistics and compared logistic regression (splines) with random forests across three nested predictor sets for predictive modeling. Sleeping under 6 hours was associated with higher odds of FMD (OR 4.52 unadjusted; 2.63 after adjustment for sociodemographic factors, material stressors, and social connectedness). Adding social isolation and emotional support raised random forest test AUROC from 0.767 to 0.817 and AUPRC from 0.386 to 0.465, and logistic regression performed comparably. Parallel ranger reduced training time by about 50% relative to serial ranger in our computational benchmark. Results are cross-sectional associations in module states.
 
 # 1. Introduction
-According to 2022 BRFSS estimates reported by America's Health Rankings, 15.6% of U.S. adults experience FMD Psychosocial/ Materials Drivers of Sleep: Stressors like financial strain, food or housing insecurity independent of sociodemographics (DelRosso et al., 2025). Social connectedness has historically served as a protective factor against mental distress, with social isolation and low emotional support associated with increased risk of depression and anxiety. However, the interplay between sleep, social connectedness, and mental distress remains underexplored beyond regression models used alone. This project aims to investigate the predictive value of sleep and social connectedness on FMD, while also evaluating the computational efficiency of different RF implementations. Our primary research questions are: (1) Does adding individual-level social connectedness (social isolation, emotional support) improve prediction beyond sleep and context? (2) How does the association between sleep and FMD change after adjusting for contextual factors and social connectedness? (3) How does predictive performance differ across predictor sets and model choices?
+According to 2022 BRFSS estimates reported by America's Health Rankings, 15.6% of U.S. adults experience FMD. Short sleep is also patterned by psychosocial and material stressors, such as financial strain and food or housing insecurity, independent of sociodemographic characteristics (DelRosso & Vodapally, 2025). Social connectedness has historically served as a protective factor against mental distress, with social isolation and low emotional support associated with increased risk of depression and anxiety. However, the interplay between sleep, social connectedness, and mental distress remains underexplored beyond regression models used alone. This project aims to investigate the predictive value of sleep and social connectedness on FMD, while also evaluating the computational efficiency of different RF implementations. Our primary research questions are: (1) Does adding individual-level social connectedness (social isolation, emotional support) improve prediction beyond sleep and context? (2) How does the association between sleep and FMD change after adjusting for contextual factors and social connectedness? (3) How does predictive performance differ across predictor sets and model choices?
 
 # 2. Methods
-This project employs two models: logistic regression (LR) and random forest (RF). Logistic regression was used to estimate inferential statistics the associations between sleep (categorical), social connectedness (categorical), and FMD (binary) for tier 2. Odds ratios and 95% confidence intervals were estimated using survey-weighted logistic regression. LR and RF were then used for predictive modeling across three nested predictor sets for complete-case sample participants (tier 2). Predictive performance was evaluated using AUROC and AUPRC, with 95% confidence intervals estimated through paired bootstrapping. Computational efficiency was benchmarked across three RF implementations: randomForest, serial ranger, and parallel ranger.
+This project employs two models: logistic regression (LR) and random forest (RF). Logistic regression was used to estimate the associations between sleep (categorical), social connectedness (categorical), and FMD (binary) for Tier 2. Odds ratios and 95% confidence intervals were estimated using survey-weighted logistic regression. LR and RF were then used for predictive modeling across three nested predictor sets for complete-case sample participants (Tier 2). Predictive performance was evaluated using AUROC and AUPRC, with 95% confidence intervals estimated through paired bootstrapping. Computational efficiency was benchmarked across three RF implementations: randomForest, serial ranger, and parallel ranger.
 
 ## 2.1 Data and Study Population
-The 2022 BRFSS dataset was used for this analysis, which included 445,132 respondents 50 U.S. states and D.C. Data cleaning was performed to recode variables of interest, including sleep duration, social connectedness, and psychosocial stressors. Two tiers were formulated for analysis: national sample (tier 1) and state-level complete-case sample (tier 2). The inclusion criteria for each tier were as follows: Tier 1: non-missing FMD and sleep, n = 422,405; Tier 2: module-state complete cases, n = 186,676). Predictive modeling conducted on tier 2 was performed on complete-case participants due to social contentedness measures being available in states administering the optional SDHE module. For brevity, both descriptive statistics performed on tier 1 and tier 2 data can be found in "output_descriptive" folder.
+The 2022 BRFSS dataset was used for this analysis, which included 445,132 respondents from 50 U.S. states, D.C., and U.S. territories Data cleaning was performed to recode variables of interest, including sleep duration, social connectedness, and psychosocial stressors. Two tiers were formulated for analysis: national sample (tier 1) and state-level complete-case sample (tier 2). The inclusion criteria for each tier were as follows: Tier 1: non-missing FMD and sleep, n = 422,405; Tier 2: module-state complete cases, n = 186,676). Predictive modeling conducted on tier 2 was performed on complete-case participants due to social connectedness measures being available in states administering the optional SDHE module. For brevity, descriptive statistics for both tiers can be found can be found in "output_descriptive" folder.
 
 ## 2.2 Outcome and Predictor Sets
-Our main outcome of interest was frequent mental distress (FMD), which was derived from the BRFSS question regarding the number of days in the past 30 days that respondents reported their mental health was not good (MEN). Patriipants with >= 14 mentally unhealthy days in the past 30 days were classified as experiencing FMD. Three nested predictor sets were defined for predictive modeling: sleep duration alone (Set 1), sleep duration plus sociodemographic and psychosocial stressors (Set 2), and sleep duration plus sociodemographic, psychosocial stressors, and social connectedness (Set 3). 
+Our main outcome of interest was frequent mental distress (FMD), which was derived from the BRFSS question regarding the number of days in the past 30 days that respondents reported their mental health was not good (_MENT14D). Participants with 14 or more mentally unhealthy days in the past 30 days were classified as experiencing FMD. Three nested predictor sets were defined for predictive modeling: sleep duration alone (Set 1), sleep duration plus sociodemographic and psychosocial stressors (Set 2), and sleep duration plus sociodemographic, psychosocial stressors, and social connectedness (Set 3). 
 
 ## 2.3 Statistical Inference
-Inferential statistics performed in our analysis for tier 2 data. This process included survey-weighted logistic regression to estimate odds ratios and 95% confidence intervals for the associations between sleep duration, social connectedness, and FMD. The analysis accounted for the complex survey design of the BRFSS dataset, including stratification, clustering, and weighting. Covariates included in the models were age, sex, race/ethnicity, income, education, employment status, food insecurity, bill insecurity, and transportation barriers.
+Inferential analyses were performed on Tier 2 data. This process included survey-weighted logistic regression to estimate odds ratios and 95% confidence intervals for the associations between sleep duration, social connectedness, and FMD. The analysis accounted for the complex survey design of the BRFSS dataset, including stratification, clustering, and weighting. Covariates included in the models were age, sex, race/ethnicity, income, education, employment status, food insecurity, bill insecurity, and transportation barriers.
 
 ## 2.4 Predictive Modeling and Evaluation
-Logistic regression with splines and Random Forest (RF) were used to predict frequent mental distress (FMD) across three nested predictor sets. The Tier 2 dataset was stratified by FMD status and randomly divided into training (80%, n = 149,340) and testing (20%, n = 37,336) sets.
+Logistic regression with splines (4 degrees of freedom) for sleep duration and age (B = 500 resamples). Random Forest (RF) were used to predict frequent mental distress (FMD) across three nested predictor sets. The Tier 2 dataset was stratified by FMD status and randomly divided into training (80%, n = 149,340) and testing (20%, n = 37,336) sets.
 
-RF models (Breiman, 2001) were implemented using the R package ranger (Wright & Ziegler, 2017). Hyperparameters (mtry and min.node.size) were optimized using five-fold cross-validation based on mean AUROC. A total of 21 hyperparameter combinations were evaluated, resulting in 105 model fits with 100 trees each. Final RF models were trained using 500 trees. RF training used two computational threads and a fixed random seed of 625.
-
-Predictive performance was evaluated on the held-out test set using AUROC and AUPRC, with 95% confidence intervals estimated through paired bootstrapping. The primary predictive analysis was unweighted, with survey-weighted evaluation conducted as a sensitivity analysis.
+RF models (Breiman, 2001) were implemented using the R package ranger (Wright & Ziegler, 2017). Hyperparameters (mtry and min.node.size) were optimized using five-fold cross-validation based on mean AUROC. A total of 21 hyperparameter combinations were evaluated, resulting in 105 model fits with 100 trees each. Final RF models were trained using 500 trees. RF training used two computational threads and a fixed random seed of 625. Predictive performance was evaluated on the held-out test set using AUROC and AUPRC. All predictive analyses were conducted without survey weights.
 
 ## 2.5 Computational Benchmarking
 To evaluate computational efficiency, three RF implementations were compared: randomForest (Liaw & Wiener, 2002), serial ranger, and parallel ranger (Wright & Ziegler, 2017). Using Set 3 predictors and selected hyperparameters, classification forests with 100 trees were fitted on training subsamples of 10,000 and 50,000 observations. Serial and parallel ranger used one and two threads, respectively. Each configuration was executed once, with elapsed training time and fitted model object size measured using system.time() and object.size().
@@ -62,17 +59,17 @@ To evaluate computational efficiency, three RF implementations were compared: ra
 # 3. Results
 ## 3.1 Descriptive and Inferential Results
 Weighted national estimates showed a U-shaped relationship between sleep duration and frequent mental distress (Figure 1), which is consistent with historical literature on the sleep-mental distress relationship. Prevalence was lowest at 7-8 hours of sleep (about 10%) and rose to roughly 18% at 6 hours and above 40% at 4 hours or less, with a smaller increase at the long end (about 14% at 9 hours and 31% at 12 or more hours). 
-```{r fig1, echo=FALSE, out.width="50%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Weighted FMD prevalence by sleep duration, BRFSS 2022 (Tier 1)."}
+```{r fig1, echo=FALSE, out.width="100%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Weighted FMD prevalence by sleep duration, BRFSS 2022 (Tier 1)."}
 knitr::include_graphics("output_log_reg/fig1_fmd_by_sleep.png")
 ```
 In logistic regression among adults in states that fielded the social determinants module, both short and long sleep were associated with higher odds of frequent mental distress relative to 7-8 hours, and the association was strongest for under 6 hours (Figure 2). Sleeping under 6 hours had an odds ratio of 4.52 (95% CI 4.19-4.89) in the sleep-only model, which fell to 3.27 (3.01-3.57) after adjusting for demographics, socioeconomic status, and material stressors, and to 2.63 (2.40-2.88) after additionally adjusting for social isolation and emotional support. The odds ratios for 6 hours (1.95 to 1.58) and for 9 or more hours (1.86 to 1.44) showed the same pattern of attenuation. The sleep estimates were similar when the sleep-only model was fit in the national and module-restricted samples (output_log_reg/Table2b_sleep_tier1_vs_tier2.pdf), which suggests the module restriction did not change the association. 
-```{r fig2, echo=FALSE, out.width="50%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Odds Ratio comparisons; Sleep duration (reference: 7-8 hours), Weighted BRFSS 2022 (Tier 2)."}
+```{r fig2, echo=FALSE, out.width="100%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Odds Ratio comparisons; Sleep duration (reference: 7-8 hours), Weighted BRFSS 2022 (Tier 2)."}
 knitr::include_graphics("output_log_reg/fig2_sleep_or_by_model.png")
 ```
 In the fully adjusted model, social isolation and low emotional support showed some of the largest associations. Relative to never feeling socially isolated, the odds of FMD were 4.11 (95% CI 3.53-4.79) for always and 4.15 (3.66-4.71) for usually feeling isolated, and relative to always receiving emotional support, 3.03 (2.65-3.46) for rarely receiving it (full model: output_log_reg/table2_logistic_OR.pdf). Adding these two measures also weakened the associations for transportation barriers (OR 1.72 to 1.32) and food insecurity (always: 1.74 to 1.37). Overall, sociodemographic, material, and social factors explain part of the sleep association, but a substantial independent association remains at every adjustment level. Because FMD is common (about 15% weighted estimate), odds ratios overstate relative risk, and the cross-sectional design means these are associations, not causal effects. The sleep and distress relationship is also plausibly bidirectional, which should be further explored in future research. 
 
 ## 3.2 Hyperparameter Tuning and Predictive Performance
-Cross-validation selected mtry values of 1, 2, and 2 for Sets 1–3, respectively, with a min.node.size of 20 across all three sets. Mean cross-validation AUROC increased from 0.649 to 0.760 and 0.815 as additional predictors were included.
+Cross-validation selected mtry values of 1, 2, and 2 for Sets 1–3, respectively, with a min.node.size of 20 across all three sets (Figure 3). Mean cross-validation AUROC increased from 0.649 to 0.760 and 0.815 as additional predictors were included.
 ```{r tuning-heatmap, fig.width=8, fig.height=3, out.width="100%", fig.cap="Random Forest hyperparameter tuning based on mean five-fold cross-validation AUROC. Outlined cells indicate the selected hyperparameters."}
 
 library(ggplot2)
@@ -140,15 +137,15 @@ ggplot(
 
 ```
 On the held-out test set, RF AUROC increased from 0.646 (Set 1) to 0.767 (Set 2) and 0.817 (Set 3), while AUPRC increased from 0.254 to 0.386 and 0.465, respectively. Adding social connectedness improved both AUROC (+0.050) and AUPRC (+0.079).
-```{r fig3, echo=FALSE, out.width="50%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Logistic regression (splines) vs random forest on the same held-out data"}
+```{r fig3, echo=FALSE, out.width="100%", fig.align="center", fig.pos="H", out.extra="", fig.cap="Logistic regression (splines) vs random forest on the same held-out data"}
 knitr::include_graphics("output_log_reg/fig3_benchmark_bars.png")
 ```
 
 Logistic regression and RF demonstrated comparable predictive performance across all three predictor sets, suggesting limited additional predictive benefit from the more complex RF model (Figure 4).
 
 ## 3.3 Computational Benchmarking
-Parallel ranger achieved the shortest training runtime at both sample sizes, reducing runtime by approximately 56% and 50% relative to serial ranger at 10,000 and 50,000 observations, respectively. At 50,000 observations, ranger also reduced fitted model object size by approximately 53% compared with randomForest. These findings demonstrate the computational advantages of parallelization and efficient RF implementations, although benchmarking was limited to a single run per configuration.
-```{r benchmark-figure, fig.width=8, fig.height=3.2, out.width="100%", fig.cap="Computational efficiency of Random Forest implementations across sample sizes."}
+Parallel ranger achieved the shortest training runtime at both sample sizes, reducing runtime by approximately 56% and 50% relative to serial ranger at 10,000 and 50,000 observations, respectively (Figure 5). At 50,000 observations, ranger also reduced fitted model object size by approximately 53% compared with randomForest. These findings demonstrate the computational advantages of parallelization and efficient RF implementations, although benchmarking was limited to a single run per configuration.
+```{r benchmark-figure, fig.width=8, fig.height=3.2, out.width="100%", fig.pos="H", out.extra="",  fig.cap="Computational efficiency of Random Forest implementations across sample sizes."}
 
 library(ggplot2)
 library(dplyr)
@@ -234,8 +231,7 @@ ggplot(
   )
 
 ```
-
-# 4. Discussion and Conclusions
+# 4. Discussion, Limitations, and Conclusions
 Short sleep, social isolation, and low emotional support were associated with frequent mental distress after accounting for socioeconomic characteristics and material hardship. Although sleep duration alone provided some predictive information, incorporating social connectedness improved predictive performance. Logistic regression and RF achieved comparable performance, suggesting that predictor selection may be more important than model complexity in this setting. Computational benchmarking also demonstrated the efficiency of parallel RF training.
 
 Several limitations should be considered. The cross-sectional study design precludes causal inference. Restriction to states participating in the optional SDHE module limits generalizability, while complete-case analysis may introduce selection bias. The primary predictive analysis was unweighted, and alternative model specifications and effect modification were not fully explored. Additionally, computational benchmarking was limited to a single run per configuration.
@@ -255,10 +251,12 @@ https://www.jstatsoft.org/article/view/v077i01
 
 
 **Individual Contributions.**
-Both team members performed initial data preparation, cleaning, and survey-weighted design for both tiers for comparison before further analytic work. Both members developed descriptive statistics methods and to finalize decision variable structures. Sam was responsible for the logistic regression analysis and model evaluation. Christina was responsible for the random forest implementation and computational benchmarking. Both team members contributed to the writing of the report, including the abstract, introduction, methods, results, discussion, and conclusions.
+Both team members performed initial data preparation, cleaning, and survey-weighted design for both tiers for comparison before further analytic work. Both members developed the descriptive statistics methods and finalized the variable definitions. Sam was responsible for the logistic regression analysis and model evaluation. Christina was responsible for the random forest implementation and computational benchmarking. Both team members contributed to the writing of the report, including the abstract, introduction, methods, results, discussion, and conclusions.
 
 **Generative AI Disclosure.**
-Christina used ChatGPT to assist with debugging R code and understanding Random Forest concepts, particularly hyperparameter tuning and model evaluation. She also used it to check and correct grammatical errors in the report. Sam used Claude (Sonnet 5.5) for debugging and clarifying R code via API key. Motivated by agentic coding, she also Github's copilot to assist with logistic regression benchmarking model, in accordance with the decided approach for unweighted analysis.
+Christina used ChatGPT to assist with debugging R code and understanding Random Forest concepts, particularly hyperparameter tuning and model evaluation. Christina also used it to check and correct grammatical errors in the report. Sam used Claude (Sonnet 5.5, Anthropic) to help plan and debug R code for the logistic regression for weighted design. Motivated by agentic coding, Sam also utilized Github's Copilot to assist with logistic regression benchmarking model, in accordance with the decided approach for unweighted analysis.
 
 **GitHub Repository.**
+https://github.com/ChristinaChiu0210/BIOSTAT625-Final-Project/tree/main
 
+Thank you for an incredible semester! 
